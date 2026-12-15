@@ -20,13 +20,17 @@ h1{font-size:20px;margin:0;font-weight:600}
 .dot.on{background:#5fd38d}
 .pwr{width:54px;height:54px;border-radius:50%;border:0;background:#2a2a2a;color:#888;font-size:24px;cursor:pointer;transition:.2s}
 .pwr.on{background:var(--c,#f5b041);color:#111;box-shadow:0 0 24px var(--c,#f5b041)}
-#pk{display:flex;justify-content:center;margin:8px 0 18px;touch-action:none}
+#pk{display:flex;justify-content:center;margin:8px 0 18px}
+#pk .IroWheel{border-radius:50%;touch-action:none}
 .lbl{display:flex;justify-content:space-between;font-size:13px;color:#999;margin:16px 2px 6px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;border-radius:22px;outline:none;margin:0;
  background:linear-gradient(90deg,#222,var(--c,#f5b041))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid #111;box-shadow:0 1px 6px #000a}
 input[type=range]::-moz-range-thumb{width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #111}
 #sx{background:linear-gradient(90deg,#222,#666)}
+.sxw{position:relative}
+.sxw:after{content:'';position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff9;pointer-events:none}
+.sxw.snap:after{background:var(--c,#f5b041)}
 .sw{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:6px}
 .sw button{aspect-ratio:1;border-radius:50%;border:2px solid #0000;cursor:pointer}
 .sw button.sel{border-color:#fff}
@@ -47,7 +51,7 @@ input[type=range]::-moz-range-thumb{width:38px;height:38px;border-radius:50%;bac
 <div class="sw" id="sw"></div>
 <div class="lbl"><span>Efekty</span></div>
 <div class="fx" id="fx"></div>
-<div id="spd"><div class="lbl"><span>Szybkość efektu</span></div><input type="range" id="sx" min="0" max="255" value="128"></div>
+<div id="spd"><div class="lbl"><span>Szybkość efektu</span><span id="sxv">domyślna</span></div><div class="sxw" id="sxw"><input type="range" id="sx" min="0" max="1000" value="500"></div></div>
 </div>
 <button class="full" id="full">Pełny interfejs WLED</button>
 </div>
@@ -55,7 +59,8 @@ input[type=range]::-moz-range-thumb{width:38px;height:38px;border-radius:50%;bac
 var $=function(i){return document.getElementById(i)};
 var S={on:false,bri:128,col:[255,160,60],fx:0},ws=null,wsOk=false,pend=null,tmr=null,lastUser=0,pick=null;
 var COLS=[[255,147,41],[255,197,143],[255,255,255],[255,0,0],[255,80,0],[255,200,0],[0,255,0],[0,255,180],[0,120,255],[120,0,255],[255,0,160],[255,40,80]];
-var FX=[["Stały","Solid",0],["Oddychanie","Breathe",2],["Tęcza","Rainbow",9],["Świeca","Candle",88],["Ogień","Fire 2012",66],["Iskierki","Colortwinkles",74],["Zorza","Aurora",38]];
+var FX=[["Stały","Solid",0,1],["Oddychanie","Breathe",2,1],["Świeca","Candle",88,1],["Płynne kolory","Colorloop",8,0],["Tęcza","Rainbow",9,0],["Ogień","Fire 2012",66,0],["Iskierki","Colortwinkles",74,0],["Zorza","Aurora",38,0]];
+var FXDEF={},FXCOL={},sxDef=128,SNAP=40,inSnap=true;
 function hex(c){return'#'+c.map(function(v){return('0'+v.toString(16)).slice(-2)}).join('')}
 // ---- wysyłanie: łączymy zmiany i wysyłamy co 40 ms (na bieżąco w trakcie przesuwania)
 function send(o,now){lastUser=Date.now();var seg=o.seg&&pend&&pend.seg?Object.assign({},pend.seg,o.seg):o.seg;
@@ -67,18 +72,24 @@ function flush(){clearTimeout(tmr);tmr=null;if(!pend)return;var b=JSON.stringify
 // ---- odbiór stanu (z WebSocket albo HTTP)
 function apply(st){if(!st)return;if(Date.now()-lastUser<700)return; // nie przeszkadzaj w trakcie przesuwania
  S.on=st.on;S.bri=st.bri;var sg=st.seg&&(st.seg.find?st.seg.find(function(x){return x.sel})||st.seg[0]:null);
- if(sg){S.col=(sg.col&&sg.col[0]||S.col).slice(0,3);S.fx=sg.fx;$('sx').value=sg.sx}render(true)}
+ if(sg){S.col=(sg.col&&sg.col[0]||S.col).slice(0,3);S.fx=sg.fx;S.sx=sg.sx}render(true)}
 function render(fromDev){var c=hex(S.col);document.documentElement.style.setProperty('--c',c);
  $('pwr').classList.toggle('on',S.on);$('app').classList.toggle('off',!S.on);
  $('bri').value=S.bri;$('bv').textContent=Math.round(S.bri/2.55)+'%';
  if(fromDev&&pick)pick.color.rgb={r:S.col[0],g:S.col[1],b:S.col[2]};
  document.querySelectorAll('.fx button').forEach(function(b){b.classList.toggle('sel',+b.dataset.id===S.fx)});
  document.querySelectorAll('.sw button').forEach(function(b){b.classList.toggle('sel',b.dataset.c===c)});
- $('spd').style.display=S.fx?'block':'none'}
+ $('spd').style.display=S.fx?'block':'none';
+ if(S.fx!==S.lastFx){S.lastFx=S.fx;sxDef=FXDEF[S.fx]==null?128:FXDEF[S.fx]}
+ if(fromDev&&S.sx!=null)$('sx').value=toPos(S.sx);sxLabel()}
 function setCol(rgb,now){S.col=rgb;S.on=true;var o={on:true,seg:{col:[rgb]}};
  if(S.fx&&!colorFx())o.seg.fx=S.fx=0; // efekty bez koloru -> przełącz na kolor stały
  send(o,now);render()}
-function colorFx(){return [2,74,88].indexOf(S.fx)>=0} // te efekty używają wybranego koloru
+function colorFx(){return !!FXCOL[S.fx]} // te efekty używają wybranego koloru
+// suwak szybkości: środek (kropka) = domyślna szybkość efektu, lewa połowa wolniej, prawa szybciej
+function toVal(p){return Math.round(p<=500?sxDef*p/500:sxDef+(255-sxDef)*(p-500)/500)}
+function toPos(v){return v<=sxDef?(sxDef?500*v/sxDef:500):500+500*(v-sxDef)/((255-sxDef)||1)}
+function sxLabel(){var p=+$('sx').value,d=Math.abs(p-500)<2;$('sxw').classList.toggle('snap',d);$('sxv').textContent=d?'domyślna':(p<500?'wolniej':'szybciej')}
 // ---- połączenie
 function connect(){try{ws=new WebSocket('ws://'+location.host+'/ws')}catch(e){poll();return}
  ws.onopen=function(){wsOk=true;$('dot').className='dot on'};
@@ -89,11 +100,16 @@ function poll(){fetch('/json').then(function(r){return r.json()}).then(function(
 COLS.forEach(function(c){var b=document.createElement('button');b.style.background=hex(c);b.dataset.c=hex(c);b.onclick=function(){setCol(c,true)};$('sw').append(b)});
 fetch('/json/eff').then(function(r){return r.json()}).catch(function(){return null}).then(function(names){
  FX.forEach(function(f){var id=names?names.indexOf(f[1]):f[2];if(id<0)id=f[2];var b=document.createElement('button');b.textContent=f[0];b.dataset.id=id;
-  b.onclick=function(){S.fx=id;S.on=true;send({on:true,seg:{fx:id}},true);render()};$('fx').append(b)});render()});
+  if(f[3])FXCOL[id]=1;
+  b.onclick=function(){if(S.fx===id&&id)return;S.fx=id;S.on=true;var sg={fx:id,fxdef:true};if(f[3])sg.pal=0;
+   send({on:true,seg:sg},true);sxDef=FXDEF[id]==null?128:FXDEF[id];S.lastFx=id;$('sx').value=500;S.sx=sxDef;render()};$('fx').append(b)});render()});
+fetch('/json/fxdata').then(function(r){return r.json()}).then(function(d){d.forEach(function(m,i){var x=/sx=(\d+)/.exec(m||'');if(x)FXDEF[i]=+x[1]});S.lastFx=-1;render()}).catch(function(){});
 $('pwr').onclick=function(){S.on=!S.on;send({on:S.on},true);render()};
 $('bri').oninput=function(){S.bri=+this.value;S.on=true;send({on:true,bri:S.bri});render()};
 $('bri').onchange=function(){flush()};
-$('sx').oninput=function(){send({seg:{sx:+this.value}})};
+$('sx').oninput=function(){var p=+this.value,near=Math.abs(p-500)<=SNAP;
+ if(near){if(!inSnap&&navigator.vibrate)navigator.vibrate(12);this.value=p=500}inSnap=near; // przyciąganie do domyślnej + wibracja
+ S.sx=toVal(p);send({seg:{sx:S.sx}});sxLabel()};
 $('full').onclick=function(){try{localStorage.setItem('lampkaUI','full')}catch(e){}location.href='/?full'};
 var sc=document.createElement('script');sc.src='iro.js';sc.onload=function(){
  var w=Math.min(300,window.innerWidth-60);
