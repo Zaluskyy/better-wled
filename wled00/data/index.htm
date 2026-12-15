@@ -27,6 +27,7 @@
 			<button id="buttonNodes" onclick="toggleNodes()"><i class="icons">&#xe22d;</i><p class="tab-label">Nodes</p></button>
 			<button onclick="window.location.href=getURL('/settings');"><i class="icons">&#xe0a2;</i><p class="tab-label">Config</p></button>
 			<button id="buttonPcm" onclick="togglePcMode(true)"><i class="icons">&#xe23d;</i><p class="tab-label">PC Mode</p></button>
+			<button id="buttonSimple" onclick="try{localStorage.setItem('lampkaUI','simple')}catch(e){};window.location.href=getURL('/');"><i class="icons">&#xe2b3;</i><p class="tab-label">Prosty</p></button>
 		</div>
 		<div id="briwrap">
 			<p class="hd">Brightness</p>
