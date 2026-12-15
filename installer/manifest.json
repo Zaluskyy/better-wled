@@ -1,0 +1,11 @@
+{
+  "name": "Lampka (WLED)",
+  "version": "16.0.1-lampka.20261215",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [{ "path": "firmware/lampka-wled-c3.bin", "offset": 0 }]
+    }
+  ]
+}

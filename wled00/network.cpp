@@ -421,7 +421,11 @@ void WiFiEvent(WiFiEvent_t event)
   switch (event) {
     case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
       // AP client disconnected
-      if (--apClients == 0 && isWiFiConfigured()) forceReconnect = true; // no clients reconnect WiFi if awailable
+      if (--apClients == 0 && isWiFiConfigured()
+        #ifdef LAMPKA_ONBOARDING
+          && !lampkaHoldAP()
+        #endif
+         ) forceReconnect = true; // no clients reconnect WiFi if awailable
       DEBUG_PRINTF_P(PSTR("WiFi-E: AP Client Disconnected (%d) @ %lus.\n"), (int)apClients, millis()/1000);
       break;
     case ARDUINO_EVENT_WIFI_AP_STACONNECTED:

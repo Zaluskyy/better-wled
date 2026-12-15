@@ -62,6 +62,9 @@ void WLED::loop()
   handleIR();        // 2nd call to function needed for ESP32 to return valid results -- should be good for ESP8266, too
   #endif
   handleConnection();
+  #ifdef LAMPKA_ONBOARDING
+  lampkaLoop();
+  #endif
   #ifdef WLED_ENABLE_ADALIGHT
   handleSerial();
   #endif
@@ -533,7 +536,11 @@ void WLED::setup()
   #endif
 
   // fill in unique mdns default
+#ifdef LAMPKA_ONBOARDING
+  if (strcmp(cmDNS, DEFAULT_MDNS_NAME) == 0) sprintf_P(cmDNS, PSTR("lampka-%s"), escapedMac.c_str() + 8);
+#else
   if (strcmp(cmDNS, DEFAULT_MDNS_NAME) == 0) sprintf_P(cmDNS, PSTR("wled-%*s"), 6, escapedMac.c_str() + 6);
+#endif
 #ifndef WLED_DISABLE_MQTT
   if (mqttDeviceTopic[0] == 0) sprintf_P(mqttDeviceTopic, PSTR("wled/%*s"), 6, escapedMac.c_str() + 6);
   if (mqttClientID[0] == 0)    sprintf_P(mqttClientID, PSTR("WLED-%*s"), 6, escapedMac.c_str() + 6);
@@ -652,6 +659,9 @@ void WLED::initAP(bool resetAP)
   }
   DEBUG_PRINT(F("Opening access point "));
   DEBUG_PRINTLN(apSSID);
+  #ifdef LAMPKA_ONBOARDING
+  lampkaPrepareAP();
+  #endif
   WiFi.softAPConfig(IPAddress(4, 3, 2, 1), IPAddress(4, 3, 2, 1), IPAddress(255, 255, 255, 0));
   WiFi.softAP(apSSID, apPass, apChannel, apHide);
   #ifdef ARDUINO_ARCH_ESP32
@@ -915,7 +925,11 @@ void WLED::handleConnection()
     if (stac != stacO) {
       stacO = stac;
       DEBUG_PRINTF_P(PSTR("Connected AP clients: %d\n"), (int)stac);
-      if (!Network.isConnected() && wifiConfigured) {        // trying to connect, but not connected
+      if (!Network.isConnected() && wifiConfigured
+        #ifdef LAMPKA_ONBOARDING
+          && !lampkaHoldAP()                                  // kreator Lampki sam łączy się z routerem
+        #endif
+         ) {        // trying to connect, but not connected
         if (stac)
           WiFi.disconnect();        // disable search so that AP can work
         else
@@ -944,7 +958,11 @@ void WLED::handleConnection()
       sendImprovStateResponse(0x03, true);
       improvActive = 2;
     }
-    if (now - lastReconnectAttempt > ((stac) ? 300000 : 18000) && wifiConfigured) {
+    if (now - lastReconnectAttempt > ((stac) ? 300000 : 18000) && wifiConfigured
+      #ifdef LAMPKA_ONBOARDING
+        && !lampkaHoldAP()   // sieć Lampka-XXXX ma działać bez przerw; ponowne próby robi lampkaLoop()
+      #endif
+       ) {
       if (improvActive == 2) improvActive = 3;
       DEBUG_PRINTF_P(PSTR("Last reconnect (%lus) too old (@ %lus).\n"), lastReconnectAttempt/1000, nowS);
       if (++selectedWiFi >= multiWiFi.size()) selectedWiFi = 0; // we couldn't connect, try with another network from the list
@@ -983,7 +1001,11 @@ void WLED::handleConnection()
     lastMqttReconnectAttempt = 0; // force immediate update
 
     // shut down AP
-    if (apBehavior != AP_BEHAVIOR_ALWAYS && apActive) {
+    if (apBehavior != AP_BEHAVIOR_ALWAYS && apActive
+      #ifdef LAMPKA_ONBOARDING
+        && !lampkaHoldAP()          // AP zostaje, aż telefon pokaże wynik (wyłączy go lampkaLoop)
+      #endif
+       ) {
       dnsServer.stop();
       WiFi.softAPdisconnect(true);
       apActive = false;

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instalator lampki</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root { --accent:#f5b041; --bg:#111; --card:#1b1b1b; --line:#2c2c2c; --mut:#9a9a9a; }
+  * { box-sizing:border-box }
+  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#eee; line-height:1.5 }
+  .w { max-width:640px; margin:0 auto; padding:48px 20px 64px }
+  h1 { font-size:30px; margin:0 0 6px }
+  .sub { color:var(--mut); margin:0 0 32px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:20px }
+  ol { margin:0; padding-left:22px } li { margin:8px 0 }
+  .install { text-align:center; padding:32px 24px }
+  esp-web-install-button button[slot=activate] {
+    font-size:18px; font-weight:600; padding:16px 40px; border:0; border-radius:14px;
+    background:var(--accent); color:#111; cursor:pointer }
+  esp-web-install-button button[slot=activate]:hover { filter:brightness(1.08) }
+  .warn { color:#ff8a80 }
+  .ver { color:var(--mut); font-size:13px; margin-top:14px }
+  h2 { font-size:17px; margin:0 0 10px }
+  details { margin-top:10px } summary { cursor:pointer; color:var(--accent) }
+  code { background:#262626; padding:2px 6px; border-radius:6px; font-size:14px }
+  esp-web-install-button { --esp-tools-button-color:var(--accent); --esp-tools-button-text-color:#111 }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>💡 Instalator lampki</h1>
+  <p class="sub">WLED z łatwym łączeniem Wi‑Fi dla ESP32‑C3 Super Mini – wgrywany prosto z przeglądarki.</p>
+
+  <div class="card">
+    <h2>Zanim klikniesz</h2>
+    <ol>
+      <li>Użyj <b>Chrome</b> albo <b>Edge</b> na komputerze (Safari i Firefox nie obsługują USB).</li>
+      <li>Podłącz płytkę kablem USB‑C, który przesyła dane, nie tylko ładuje.</li>
+      <li>Kliknij <b>Zainstaluj</b>, wybierz port z listy (zwykle <code>USB JTAG/serial debug unit</code>) i zatwierdź.</li>
+      <li>Nowa płytka albo coś nie działa: zaznacz <b>„Erase device”</b> (czyści wszystko). Aktualizacja lampki, która już działa: <b>nie zaznaczaj</b> – zostaną jej ustawienia i Wi‑Fi.</li>
+    </ol>
+  </div>
+
+  <div class="card install">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">⚡ Zainstaluj</button>
+      <span slot="unsupported" class="warn">Ta przeglądarka nie obsługuje Web Serial. Otwórz stronę w Chrome lub Edge na komputerze.</span>
+      <span slot="not-allowed" class="warn">Strona musi być otwarta przez https:// albo http://localhost.</span>
+    </esp-web-install-button>
+    <div class="ver" id="ver"></div>
+  </div>
+
+  <div class="card">
+    <h2>Po instalacji</h2>
+    <ol>
+      <li>Po kilkunastu sekundach w telefonie pojawi się sieć <b>Lampka‑XXXX</b> (bez hasła). XXXX to końcówka adresu MAC – każda lampka ma inną.</li>
+      <li>Połącz się z nią – strona konfiguracji otworzy się sama. Jeśli nie, wpisz w przeglądarce <code>4.3.2.1</code>.</li>
+      <li>Wybierz domowe Wi‑Fi, wpisz hasło i poczekaj na „Gotowe”.</li>
+      <li>Otwórz aplikację <b>WLED</b> – lampka pojawi się sama. Działa też <code>http://lampka-xxxx.local</code>.</li>
+    </ol>
+    <details>
+      <summary>Kod QR na naklejkę</summary>
+      <p>Wygeneruj kod QR z tekstu <code>WIFI:T:nopass;S:Lampka-XXXX;;</code> (wstaw nazwę sieci tej lampki).
+      Zeskanowanie go aparatem od razu łączy telefon z lampką. Pod kodem dopisz: „Jeśli strona się nie otworzy, wpisz 4.3.2.1”.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Nie działa?</h2>
+    <ol>
+      <li><b>Port nie pojawia się na liście:</b> wymień kabel na inny – to najczęstsza przyczyna.</li>
+      <li><b>Instalacja przerywa się lub płytka się nie łączy:</b> przytrzymaj <b>BOOT</b>, wciśnij i puść <b>RESET</b>, puść BOOT. Potem spróbuj ponownie.</li>
+      <li><b>Po instalacji nic się nie dzieje:</b> wciśnij RESET albo odłącz i podłącz kabel.</li>
+    </ol>
+  </div>
+</div>
+<script>
+  fetch('manifest.json').then(r => r.json()).then(m => {
+    document.getElementById('ver').textContent = 'Wersja oprogramowania: ' + m.version;
+  }).catch(() => {});
+</script>
+</body>
+</html>

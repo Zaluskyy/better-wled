@@ -198,6 +198,7 @@ using PSRAMDynamicJsonDocument = BasicJsonDocument<PSRAM_Allocator>;
 #include "bus_manager.h"
 #include "FX.h"
 #include "wled_metadata.h"
+#include "lampka.h"
 
 #ifndef CLIENT_SSID
   #define CLIENT_SSID DEFAULT_CLIENT_SSID
@@ -209,6 +210,11 @@ using PSRAMDynamicJsonDocument = BasicJsonDocument<PSRAM_Allocator>;
 
 #ifndef MDNS_NAME
   #define MDNS_NAME DEFAULT_MDNS_NAME
+#endif
+
+#ifdef LAMPKA_ONBOARDING   // Lampka: otwarta sieć konfiguracyjna "Lampka-XXXX" (do kodu QR)
+  #define WLED_AP_SSID "Lampka"
+  #define WLED_AP_PASS ""
 #endif
 
 #if defined(WLED_AP_PASS) && !defined(WLED_AP_SSID)
@@ -1025,7 +1031,12 @@ WLED_GLOBAL volatile uint8_t jsonBufferLock _INIT(0);
 
 #define WLED_CONNECTED (Network.isConnected())
 
-#ifndef WLED_AP_SSID_UNIQUE
+#if defined(LAMPKA_ONBOARDING)
+  #define WLED_SET_AP_SSID() do { \
+    snprintf_P(apSSID, sizeof(apSSID)-1, PSTR("Lampka-%s"), escapedMac.c_str()+8); \
+    for (char *c = apSSID + 7; *c; c++) *c = toupper(*c); \
+  } while(0)
+#elif !defined(WLED_AP_SSID_UNIQUE)
   #define WLED_SET_AP_SSID() do { \
     strcpy_P(apSSID, PSTR(WLED_AP_SSID)); \
   } while(0)
