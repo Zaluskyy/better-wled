@@ -1,217 +1,225 @@
-# Better WLED – łatwe łączenie lampki z Wi‑Fi
+# Better WLED – easy Wi‑Fi setup for WLED lamps
 
-Fork [WLED](https://github.com/wled/WLED) **v16.0.1** dla płytki **ESP32‑C3 Super Mini**.
-Po połączeniu z Wi‑Fi lampka działa jak zwykły WLED: aplikacja WLED, Home Assistant, efekty i aktualizacje bez zmian.
-**Zmieniliśmy tylko to, co w WLED było najbardziej uciążliwe dla zwykłego użytkownika: pierwsze łączenie z Wi‑Fi i zmianę sieci.**
+A fork of [WLED](https://github.com/wled/WLED) **v16.0.1** for the **ESP32‑C3 Super Mini** board.
+Once connected to Wi‑Fi, the lamp works exactly like regular WLED: the WLED app, Home Assistant, effects and updates are unchanged.
+**We changed only the part of WLED that is hardest for non‑technical users: the first Wi‑Fi setup and switching networks.**
 
-> Oryginalny opis WLED: [WLED-README.md](WLED-README.md)
-
----
-
-## Spis treści
-- [Dlaczego](#dlaczego)
-- [Co zmieniliśmy](#co-zmieniliśmy)
-- [Jak to wygląda dla użytkownika](#jak-to-wygląda-dla-użytkownika)
-- [Jak to działa w środku](#jak-to-działa-w-środku)
-- [Budowanie i wgrywanie](#budowanie-i-wgrywanie)
-- [Przetestowane scenariusze](#przetestowane-scenariusze)
-- [Ograniczenia i bezpieczeństwo](#ograniczenia-i-bezpieczeństwo)
-- [Aktualizacja do nowej wersji WLED](#aktualizacja-do-nowej-wersji-wled)
-- [Licencja](#licencja)
+> Original WLED readme: [WLED-README.md](WLED-README.md)
 
 ---
 
-## Dlaczego
+## Contents
+- [Why](#why)
+- [What we changed](#what-we-changed)
+- [What the user sees](#what-the-user-sees)
+- [How it works](#how-it-works)
+- [Building and flashing](#building-and-flashing)
+- [Tested scenarios](#tested-scenarios)
+- [Limitations and security](#limitations-and-security)
+- [Updating to a new WLED version](#updating-to-a-new-wled-version)
+- [License](#license)
 
-Lampka trafia do osoby, która nie zna się na elektronice. W zwykłym WLED pierwsze połączenie z Wi‑Fi wymaga od niej:
+---
 
-1. znaleźć sieć `WLED-AP` i wpisać hasło `wled1234`,
-2. przebić się przez techniczny formularz ustawień Wi‑Fi,
-3. zapisać i… **stracić połączenie z lampką**, bo WLED wyłącza swoją sieć w chwili zapisu. Telefon nie dostaje informacji, czy się udało. Złe hasło? Brak sieci 2,4 GHz? Użytkownik się tego nie dowie.
+## Why
 
-Przy testach znaleźliśmy jeszcze dwa poważniejsze problemy:
+The lamp goes to someone who knows nothing about electronics. With regular WLED, connecting it to Wi‑Fi for the first time means:
 
-- **Sieć `WLED-AP` znika co kilkanaście sekund.** Gdy lampka ma zapisaną sieć, której nie widzi (nowy router, przeprowadzka, zmienione hasło), WLED co 18 s wyłącza swoją sieć, żeby ponowić łączenie z routerem. Sieć konfiguracyjna jest dostępna tylko przez kilka sekund w każdym cyklu, więc telefon często w ogóle nie może się z nią połączyć.
-- **Po utracie Wi‑Fi w trakcie pracy sieć konfiguracyjna się nie pojawia.** WLED wystawia ją tylko zaraz po włączeniu zasilania.
+1. finding the `WLED-AP` network and typing the password `wled1234`,
+2. getting through a technical Wi‑Fi settings form,
+3. saving and… **losing the connection to the lamp**, because WLED shuts down its own network the moment you save. The phone never learns whether it worked. Wrong password? No 2.4 GHz network? The user has no way of knowing.
 
-Do tego płytki **ESP32‑C3 Super Mini** mają słabo dopasowaną antenę: przy pełnej mocy nadawania (19,5 dBm) często w ogóle nie łączą się z routerem.
+While testing we found two more serious problems:
 
-## Co zmieniliśmy
+- **The `WLED-AP` network disappears every few seconds.** When the lamp has a saved network it can't see (new router, moving house, changed password), WLED shuts down its own network every 18 s to retry the router. The setup network is only available for a few seconds per cycle, so phones often can't join it at all.
+- **The setup network doesn't come back when Wi‑Fi is lost during operation.** WLED only opens it right after power‑on.
 
-| | Zwykły WLED | Better WLED |
+On top of that, **ESP32‑C3 Super Mini** boards have a poorly matched antenna: at full transmit power (19.5 dBm) they often fail to connect to the router at all.
+
+## What we changed
+
+| | Regular WLED | Better WLED |
 |---|---|---|
-| Nazwa sieci konfiguracyjnej | `WLED-AP`, hasło `wled1234` | `Lampka-XXXX`, **bez hasła** (gotowa do kodu QR), XXXX = końcówka adresu MAC |
-| Ekran konfiguracji | techniczny formularz | prosty kreator: lista sieci → hasło → wynik |
-| Telefon w trakcie łączenia | traci połączenie z lampką | **zostaje połączony**, widzi wynik na ekranie |
-| Złe hasło / brak sieci / 5 GHz | brak informacji | jasny komunikat po polsku |
-| Kanał sieci lampki | stały (z ustawień) | kanał routera albo najsilniejszej sieci, bez przeskakiwania przy łączeniu |
-| Zapisana sieć niedostępna | sieć lampki znika co 18 s | **sieć lampki stoi stabilnie**, ciche próby powrotu co 60 s |
-| Wi‑Fi zniknęło w trakcie pracy | sieć konfiguracyjna się nie pojawia | pojawia się po 30 s |
-| Adres lampki | `wled-xxxxxx.local` | `lampka-xxxx.local` |
-| Moc nadawania (Super Mini) | 19,5 dBm | 8,5 dBm (`LOLIN_WIFI_FIX`), ustawiana ponownie po każdej zmianie trybu Wi‑Fi |
-| Interfejs, API, aplikacja WLED | – | **bez zmian** |
+| Setup network name | `WLED-AP`, password `wled1234` | `Lampka-XXXX`, **no password** (QR‑code friendly), XXXX = end of the MAC address |
+| Setup screen | technical form | simple wizard: network list → password → result |
+| Phone while connecting | loses connection to the lamp | **stays connected** and sees the result |
+| Wrong password / network not found / 5 GHz | no feedback | clear message |
+| Setup network channel | fixed (from settings) | router's channel or the strongest network's channel, no channel hopping while connecting |
+| Saved network unavailable | setup network disappears every 18 s | **setup network stays up**, quiet retries every 60 s |
+| Wi‑Fi lost during operation | setup network never appears | appears after 30 s |
+| Lamp address | `wled-xxxxxx.local` | `lampka-xxxx.local` |
+| Transmit power (Super Mini) | 19.5 dBm | 8.5 dBm (`LOLIN_WIFI_FIX`), re‑applied after every Wi‑Fi mode change |
+| UI, API, WLED app | – | **unchanged** |
 
-## Jak to wygląda dla użytkownika
+> The wizard and on‑device texts are in Polish (the lamps are made for Polish users).
+
+## What the user sees
 
 ```
-Włącza lampkę
+Turns the lamp on
    │
    ▼
-Skanuje kod QR z naklejki  ──►  telefon łączy się z siecią „Lampka-XXXX”
+Scans the QR code on the sticker  ──►  phone joins the "Lampka-XXXX" network
    │
    ▼
-Strona konfiguracji otwiera się sama  (albo: wpisz 4.3.2.1)
+Setup page opens automatically  (or: type 4.3.2.1)
    │
    ▼
-Wybiera swoje Wi‑Fi, wpisuje hasło, „Połącz”
+Picks their Wi‑Fi, types the password, taps "Connect"
    │
-   ├─► „Złe hasło” / „Nie widzę tej sieci” ──► poprawia na tym samym ekranie
-   │
-   ▼
-„✅ Gotowe!” + link do lampki
+   ├─► "Wrong password" / "Network not found" ──► fixes it on the same screen
    │
    ▼
-Otwiera aplikację WLED – lampka jest już na liście
+"✅ Done!" + link to the lamp
+   │
+   ▼
+Opens the WLED app – the lamp is already on the list
 ```
 
-**Zmiana Wi‑Fi:**
-- stara sieć znikła (nowy router, przeprowadzka): lampka sama wystawi `Lampka-XXXX` i dalej jak wyżej,
-- stara sieć działa: aplikacja WLED → Config → WiFi Setup.
+**Changing Wi‑Fi:**
+- the old network is gone (new router, moving house): the lamp opens `Lampka-XXXX` on its own, then as above,
+- the old network still works: WLED app → Config → WiFi Setup.
 
-Lampka nie potrzebuje przycisku. ESP może być schowany w obudowie.
+The lamp needs no button, so the ESP can be sealed inside the housing.
 
-## Jak to działa w środku
+## How it works
 
-Cała nowa logika jest w dwóch nowych plikach:
+All the new logic lives in two new files:
 
-- [`wled00/lampka.h`](wled00/lampka.h) – opis i interfejs,
-- [`wled00/lampka.cpp`](wled00/lampka.cpp) – kreator (strona HTML), endpointy, maszyna stanów łączenia i tryb awaryjny.
+- [`wled00/lampka.h`](wled00/lampka.h) – description and interface,
+- [`wled00/lampka.cpp`](wled00/lampka.cpp) – the wizard (HTML page), endpoints, connection state machine and failover mode.
 
-W kodzie WLED dodaliśmy tylko **krótkie haki**, każdy otoczony `#ifdef LAMPKA_ONBOARDING`. Bez tej flagi kod kompiluje się jak oryginalny WLED.
+In WLED's own code we only added **short hooks**, each wrapped in `#ifdef LAMPKA_ONBOARDING`. Without that flag the code builds exactly like upstream WLED.
 
-| Plik | Co | Po co |
+| File | What | Why |
 |---|---|---|
-| `wled00/wled.h` | nazwa AP `Lampka-XXXX`, puste hasło, `#include "lampka.h"` | sieć do kodu QR |
-| `wled00/wled.cpp` → `loop()` | `lampkaLoop()` | obsługa kreatora i trybu awaryjnego |
-| `wled00/wled.cpp` → `initAP()` | `lampkaPrepareAP()` przed startem AP | skan sieci + wybór kanału |
-| `wled00/wled.cpp` → `handleConnection()` | 3× `!lampkaHoldAP()` | nie wyłączaj AP i nie restartuj Wi‑Fi, gdy kreator działa albo trwa tryb awaryjny |
-| `wled00/wled.cpp` → `setup()` | nazwa mDNS `lampka-xxxx` | czytelny adres |
-| `wled00/network.cpp` | `!lampkaHoldAP()` przy odłączeniu klienta AP | nie restartuj Wi‑Fi, gdy telefon wraca do domowej sieci |
-| `wled00/wled_server.cpp` | `lampkaInitServer()`, `lampkaServeRoot()` | endpointy kreatora, kreator pod `/` w sieci lampki |
-| `platformio_override.ini` | środowisko `lampka_c3` (+ `lampka_c3_debug`) | ustawienia pod Super Mini |
+| `wled00/wled.h` | AP name `Lampka-XXXX`, empty password, `#include "lampka.h"` | network for the QR code |
+| `wled00/wled.cpp` → `loop()` | `lampkaLoop()` | runs the wizard and failover mode |
+| `wled00/wled.cpp` → `initAP()` | `lampkaPrepareAP()` before the AP starts | network scan + channel choice |
+| `wled00/wled.cpp` → `handleConnection()` | 3× `!lampkaHoldAP()` | don't shut down the AP or restart Wi‑Fi while the wizard or failover mode is active |
+| `wled00/wled.cpp` → `setup()` | mDNS name `lampka-xxxx` | readable address |
+| `wled00/network.cpp` | `!lampkaHoldAP()` when an AP client disconnects | don't restart Wi‑Fi when the phone goes back to home Wi‑Fi |
+| `wled00/wled_server.cpp` | `lampkaInitServer()`, `lampkaServeRoot()` | wizard endpoints, wizard at `/` on the lamp's network |
+| `platformio_override.ini` | `lampka_c3` environment (+ `lampka_c3_debug`) | Super Mini settings |
 
-### Kreator
+### The wizard
 
-Kreator jest pod `http://4.3.2.1/`, tylko dla zapytań przychodzących przez sieć lampki. Panel WLED jest dalej dostępny pod `/?sliders` (link „Pomiń i otwórz panel WLED”).
+The wizard is served at `http://4.3.2.1/`, only for requests that arrive through the lamp's own network. The WLED UI is still available at `/?sliders` (the "skip and open WLED" link).
 
-| Endpoint | Metoda | Opis |
+| Endpoint | Method | Description |
 |---|---|---|
-| `/lampka/scan` | GET | lista sieci (`?r=1` = nowy skan) |
-| `/lampka/connect` | POST `ssid`, `pass` | rozpoczyna próbę połączenia |
-| `/lampka/status` | GET | `trying` / `ok` / `fail` + IP, nazwa mDNS, powód błędu |
-| `/generate_204`, `/hotspot-detect.html`, … | dowolna | wykrywanie „sieci z logowaniem” przez telefon: przed sukcesem przekierowanie na kreator, po sukcesie odpowiedź „jest internet” (iOS pokazuje „Gotowe”) |
+| `/lampka/scan` | GET | network list (`?r=1` = new scan) |
+| `/lampka/connect` | POST `ssid`, `pass` | starts a connection attempt |
+| `/lampka/status` | GET | `trying` / `ok` / `fail` + IP, mDNS name, error reason |
+| `/generate_204`, `/hotspot-detect.html`, … | any | captive‑portal detection by the phone: before success, redirect to the wizard; after success, an "internet OK" answer (iOS shows "Done") |
 
-**Najważniejsza różnica:** łączenie z routerem odbywa się w trybie **AP+STA**. Sieć lampki działa przez cały czas, więc telefon zostaje połączony i odpytuje `/lampka/status`. Dane Wi‑Fi trafiają do konfiguracji WLED (`multiWiFi[0]`) dopiero po udanym połączeniu. Sieć lampki gaśnie 90 s po sukcesie, żeby telefon zdążył pokazać wynik.
+**The key difference:** the router connection is attempted in **AP+STA** mode. The lamp's network stays up the whole time, so the phone stays connected and polls `/lampka/status`. Wi‑Fi credentials are written to WLED's config (`multiWiFi[0]`) only after a successful connection. The lamp's network shuts down 90 s after success, so the phone has time to show the result.
 
-Rozpoznawanie błędów na podstawie powodu rozłączenia (`WIFI_REASON_*`):
-- 2× błąd uwierzytelnienia → „Złe hasło”,
-- 3× `NO_AP_FOUND` → „Lampka nie widzi tej sieci… (5 GHz nie jest obsługiwane)”,
-- 20 s bez wyniku → „Router nie odpowiada”.
+Errors are recognised from the disconnect reason (`WIFI_REASON_*`):
+- 2× authentication failure → "Wrong password",
+- 3× `NO_AP_FOUND` → "The lamp can't see this network… (5 GHz is not supported)",
+- 20 s without a result → "Router not responding".
 
-### Tryb awaryjny
+### Failover mode
 
-Gdy lampka ma zapisane Wi‑Fi, ale go nie widzi:
+When the lamp has saved Wi‑Fi but can't see it:
 
-1. Po starcie (albo 30 s po utracie Wi‑Fi w trakcie pracy) wystawia `Lampka-XXXX`.
-2. Sieć lampki ustawiana jest na **kanale routera**, który lampka zapamiętuje przy każdym połączeniu albo odczytuje ze skanu.
-3. WLED **nie wyłącza** już AP co 18 s, bo `lampkaHoldAP()` blokuje jego restart Wi‑Fi.
-4. Co 60 s, **tylko gdy nikt nie jest podłączony do sieci lampki**, lampka ponawia połączenie na kanale routera. Radio nie przeskakuje wtedy po kanałach i telefon może dołączyć w każdej chwili. Co 5. próba skanuje wszystkie kanały, na wypadek gdyby router zmienił kanał.
-5. Automatyczne ponawianie połączenia przez ESP32 (`setAutoReconnect`) jest na ten czas wyłączone, bo ciągle skanowało kanały i „rwało” sieć lampki.
-6. Gdy router wróci, lampka się łączy, AP gaśnie, a tryb awaryjny się kończy.
+1. After boot (or 30 s after Wi‑Fi is lost during operation) it opens `Lampka-XXXX`.
+2. The lamp's network runs on the **router's channel**, which the lamp remembers on every connection or reads from a scan.
+3. WLED **no longer** shuts the AP down every 18 s, because `lampkaHoldAP()` blocks its Wi‑Fi restart.
+4. Every 60 s, **only when nobody is connected to the lamp's network**, the lamp retries the router on the router's channel. The radio doesn't hop channels, so a phone can join at any moment. Every 5th retry scans all channels in case the router changed channel.
+5. ESP32 auto‑reconnect (`setAutoReconnect`) is disabled during this time, because its constant channel scanning kept breaking the lamp's network.
+6. When the router comes back, the lamp connects, the AP shuts down and failover mode ends.
 
-### Parametry
+### Parameters
 
-W [`wled00/lampka.cpp`](wled00/lampka.cpp):
+In [`wled00/lampka.cpp`](wled00/lampka.cpp):
 
-| Stała | Wartość | Znaczenie |
+| Constant | Value | Meaning |
 |---|---|---|
-| `LK_CONNECT_TIMEOUT` | 20 s | maks. czas próby połączenia z kreatora |
-| `LK_HOLD_AP_AFTER_OK` | 90 s | ile sieć lampki działa po sukcesie |
-| `LK_RETRY_INTERVAL` | 60 s | co ile ponawiać połączenie w trybie awaryjnym |
-| `LK_LOST_OPEN_AP` | 30 s | po jakim czasie bez Wi‑Fi wystawić sieć lampki |
+| `LK_CONNECT_TIMEOUT` | 20 s | max time for a connection attempt from the wizard |
+| `LK_HOLD_AP_AFTER_OK` | 90 s | how long the lamp's network stays up after success |
+| `LK_RETRY_INTERVAL` | 60 s | retry interval in failover mode |
+| `LK_LOST_OPEN_AP` | 30 s | how long without Wi‑Fi before opening the lamp's network |
 
-## Budowanie i wgrywanie
+## Building and flashing
 
-Wymagania: [PlatformIO](https://platformio.org/) i Node.js (WLED buduje interfejs przez `npm`).
+Requirements: [PlatformIO](https://platformio.org/) and Node.js (WLED builds its web UI with `npm`).
 
 ```bash
 npm ci
-pio run -e lampka_c3                 # wersja docelowa
-pio run -e lampka_c3_debug           # z logami diagnostycznymi na USB (Serial)
-pio run -e lampka_c3 -t upload       # wgranie przez USB
+pio run -e lampka_c3                 # release build
+pio run -e lampka_c3_debug           # with debug logs over USB (Serial)
+pio run -e lampka_c3 -t upload       # flash over USB
 ```
 
-### Instalator w przeglądarce
+### Browser installer
 
-Folder [`installer/`](installer/) to strona z jednym przyciskiem „Zainstaluj” ([ESP Web Tools](https://esphome.github.io/esp-web-tools/)). Działa w Chrome i Edge, bez instalowania czegokolwiek.
+The [`installer/`](installer/) folder is a one‑button "Install" page ([ESP Web Tools](https://esphome.github.io/esp-web-tools/)). It works in Chrome and Edge with nothing to install.
 
 ```bash
-./installer/build.sh          # buduje i skleja firmware do installer/firmware/lampka-wled-c3.bin
-./installer/build.sh serve    # + uruchamia instalator na http://localhost:8000
+./installer/build.sh          # builds and merges the firmware into installer/firmware/lampka-wled-c3.bin
+./installer/build.sh serve    # + serves the installer at http://localhost:8000
 ```
 
-Strona działa tylko przez `https://` albo `localhost`. Można ją też opublikować przez GitHub Pages.
+The page only works over `https://` or on `localhost`. It can also be published with GitHub Pages.
 
-### Ustawienia pod ESP32‑C3 Super Mini (`platformio_override.ini`)
+### Updating over Wi‑Fi (OTA)
 
-| Ustawienie | Po co |
+Lamps already running this firmware can be updated without a cable: WLED → Config → Security & Updates → **Update WLED**, then upload `.pio/build/lampka_c3/firmware.bin` (the app image, **not** the merged installer image).
+
+Only do this on an **ESP32‑C3** board. To move a C3 lamp from stock WLED (release name `ESP32-C3`) to this firmware, tick "Ignore firmware validation".
+
+### ESP32‑C3 Super Mini settings (`platformio_override.ini`)
+
+| Setting | Why |
 |---|---|
-| `LOLIN_WIFI_FIX` | moc nadawania 8,5 dBm – przy pełnej mocy Super Mini często nie łączy się z routerem |
-| `ARDUINO_USB_CDC_ON_BOOT=1` | płytka ma tylko natywne USB, bez tego `Serial` nic nie wypisuje |
-| `board_build.flash_mode = dio` | część klonów nie startuje w QIO |
-| `DATA_PINS=4` | domyślny pin taśmy LED (zmienisz w ustawieniach WLED) |
-| `LAMPKA_ONBOARDING` | włącza nasze zmiany |
+| `LOLIN_WIFI_FIX` | 8.5 dBm transmit power – at full power the Super Mini often fails to connect to the router |
+| `ARDUINO_USB_CDC_ON_BOOT=1` | the board only has native USB; without it `Serial` prints nothing |
+| `board_build.flash_mode = dio` | some clones don't boot in QIO |
+| `DATA_PINS=4` | default LED strip pin (can be changed in WLED settings) |
+| `LAMPKA_ONBOARDING` | enables our changes |
 
-## Przetestowane scenariusze
+## Tested scenarios
 
-Testowane na ESP32‑C3 Super Mini i iPhonie, z logami z wersji `lampka_c3_debug`.
+Tested on an ESP32‑C3 Super Mini with an iPhone, using logs from the `lampka_c3_debug` build.
 
-| Scenariusz | Wynik |
+| Scenario | Result |
 |---|---|
-| Pierwsze uruchomienie (czysta pamięć) → kreator → domowe Wi‑Fi | ✅ |
-| Zmiana sieci przez kreator, potem aplikacja WLED | ✅ |
-| Wi‑Fi wyłączone w trakcie pracy → sieć lampki po 30 s | ✅ |
-| iPhone łączy się z siecią lampki za pierwszym razem (kilka prób) | ✅ |
-| Połączenie z kreatora → „Gotowe” w 7 s, sieć lampki gaśnie po 90 s | ✅ |
-| Telefon wraca do domowego Wi‑Fi → lampka się nie rozłącza | ✅ |
-| 15 min bez routera: sieć lampki stabilna, zero restartów | ✅ |
-| Android | ⏳ do sprawdzenia |
-| Złe hasło w kreatorze (wersja WLED) | ⏳ do sprawdzenia |
-| Router zmienia kanał po restarcie | ⏳ do sprawdzenia |
+| First boot (erased flash) → wizard → home Wi‑Fi | ✅ |
+| Switching networks via the wizard, then the WLED app | ✅ |
+| Wi‑Fi turned off during operation → lamp's network after 30 s | ✅ |
+| iPhone joins the lamp's network on the first try (several attempts) | ✅ |
+| Connecting from the wizard → "Done" in 7 s, lamp's network off after 90 s | ✅ |
+| Phone goes back to home Wi‑Fi → lamp doesn't disconnect | ✅ |
+| 15 min without a router: lamp's network stable, zero reboots | ✅ |
+| Android | ⏳ to be tested |
+| Wrong password in the wizard (WLED build) | ⏳ to be tested |
+| Router changes channel after a restart | ⏳ to be tested |
 
-## Ograniczenia i bezpieczeństwo
+## Limitations and security
 
-- **Sieć `Lampka-XXXX` jest otwarta.** Pojawia się tylko wtedy, gdy lampka nie ma Wi‑Fi. W tym czasie ktoś w zasięgu może się z nią połączyć i ustawić lampce inną sieć. Zwykły WLED używa publicznie znanego hasła `wled1234`, więc poziom ochrony jest podobny.
-- **O tym, czy strona otworzy się sama, decyduje telefon.** iPhone zwykle otwiera okno sam, Android zwykle pokazuje powiadomienie „Zaloguj się do sieci”. Na naklejce warto dopisać: „Jeśli strona się nie otworzy, wpisz 4.3.2.1”.
-- **ESP32‑C3 obsługuje tylko Wi‑Fi 2,4 GHz.**
+- **The `Lampka-XXXX` network is open.** It only appears when the lamp has no Wi‑Fi. During that time anyone in range can join it and point the lamp at another network. Regular WLED uses the publicly known password `wled1234`, so the level of protection is similar.
+- **Whether the page opens automatically is up to the phone.** iPhones usually open it on their own; Android usually shows a "Sign in to network" notification. It's worth adding to the sticker: "If the page doesn't open, go to 4.3.2.1".
+- **The ESP32‑C3 supports 2.4 GHz Wi‑Fi only.**
 
-## Aktualizacja do nowej wersji WLED
+## Updating to a new WLED version
 
-Zmiany są odseparowane (`#ifdef LAMPKA_ONBOARDING` + własne pliki), więc wciągnięcie nowej wersji WLED to zwykle merge z małymi konfliktami w hakach:
+The changes are isolated (`#ifdef LAMPKA_ONBOARDING` + separate files), so pulling in a new WLED release is usually a merge with small conflicts in the hooks:
 
 ```bash
 git fetch upstream --tags
-git merge v16.0.2            # przykładowy tag nowej wersji WLED
+git merge v16.0.2            # example tag of a newer WLED release
 pio run -e lampka_c3
 ```
 
-Branche:
-- `main` – stabilna wersja,
-- `dev` – rozwój nowych funkcji.
+Branches:
+- `main` – stable version,
+- `dev` – new features in development.
 
-## Licencja
+## License
 
-WLED: © 2016‑present Christian Schwinne i współtwórcy WLED, licencja **EUPL v1.2** ([LICENSE](LICENSE)).
-Zmiany w tym forku są udostępniane na tej samej licencji. Kod źródłowy zmian jest publiczny w tym repozytorium, zgodnie z wymogami EUPL.
+WLED: © 2016‑present Christian Schwinne and WLED contributors, licensed under **EUPL v1.2** ([LICENSE](LICENSE)).
+The changes in this fork are released under the same license. Their source code is public in this repository, as EUPL requires.
 
-Kod w `wled00/lampka.*` powstał przy pomocy AI i jest oznaczony komentarzami `// AI:`, zgodnie z zasadami WLED.
+The code in `wled00/lampka.*` was written with AI assistance and is marked with `// AI:` comments, following WLED's contribution rules.
