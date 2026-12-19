@@ -22,6 +22,8 @@
   .warn { color:#ff8a80 }
   .ver { color:var(--mut); font-size:13px; margin-top:14px }
   h2 { font-size:17px; margin:0 0 10px }
+  .note { color:var(--mut); margin:0 0 16px }
+  .preview { display:block; width:100%; max-width:400px; height:930px; margin:0 auto; border:1px solid var(--line); border-radius:28px; background:#111 }
   details { margin-top:10px } summary { cursor:pointer; color:var(--accent) }
   code { background:#262626; padding:2px 6px; border-radius:6px; font-size:14px }
   esp-web-install-button { --esp-tools-button-color:var(--accent); --esp-tools-button-text-color:#111 }
@@ -64,6 +66,12 @@
       <p>Wygeneruj kod QR z tekstu <code>WIFI:T:nopass;S:Lampka-XXXX;;</code> (wstaw nazwę sieci tej lampki).
       Zeskanowanie go aparatem od razu łączy telefon z lampką. Pod kodem dopisz: „Jeśli strona się nie otworzy, wpisz 4.3.2.1”.</p>
     </details>
+  </div>
+
+  <div class="card">
+    <h2>Tak steruje się lampką</h2>
+    <p class="note">To tylko podgląd: klikaj śmiało, niczym nie steruje. Po połączeniu z Wi‑Fi ten sam widok otworzysz pod adresem swojej lampki, a z niego przejdziesz do pełnego interfejsu WLED.</p>
+    <iframe class="preview" src="podglad.html" title="Podgląd prostego widoku lampki" loading="lazy"></iframe>
   </div>
 
   <div class="card">

@@ -1,0 +1,125 @@
+<!doctype html><html lang="pl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111"><title>Lampka</title>
+<script>
+// Atrapa lampki: podgląd niczym nie steruje i niczego nie wysyła.
+(function(){
+ var st={on:true,bri:160,seg:[{sel:true,fx:0,sx:128,col:[[255,147,41]]}]};
+ window.fetch=function(u){
+  if(u==='/json')return Promise.resolve(new Response(JSON.stringify({state:st,info:{name:'Lampka'}})));
+  if(u==='/json/state')return Promise.resolve(new Response('{}'));
+  return Promise.reject(new Error('podglad'))};
+ window.WebSocket=function(){var s=this;s.readyState=1;s.bufferedAmount=0;s.send=function(){};
+  setTimeout(function(){if(s.onopen)s.onopen()},0)};
+})();
+</script>
+<style>#full{display:none}</style>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:#111;color:#eee;user-select:none;-webkit-user-select:none}
+.w{max-width:440px;margin:0 auto;padding:18px 18px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block;margin-left:8px;vertical-align:middle}
+.dot.on{background:#5fd38d}
+.pwr{width:54px;height:54px;border-radius:50%;border:0;background:#2a2a2a;color:#888;font-size:24px;cursor:pointer;transition:.2s}
+.pwr.on{background:var(--c,#f5b041);color:#111;box-shadow:0 0 24px var(--c,#f5b041)}
+#pk{display:flex;justify-content:center;margin:8px 0 18px}
+#pk .IroWheel{border-radius:50%;touch-action:none}
+.lbl{display:flex;justify-content:space-between;font-size:13px;color:#999;margin:16px 2px 6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;border-radius:22px;outline:none;margin:0;
+ background:linear-gradient(90deg,#222,var(--c,#f5b041))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid #111;box-shadow:0 1px 6px #000a}
+input[type=range]::-moz-range-thumb{width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #111}
+#sx{background:linear-gradient(90deg,#222,#666)}
+.sxw{position:relative}
+.sxw:after{content:'';position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff9;pointer-events:none}
+.sxw.snap:after{background:var(--c,#f5b041)}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:6px}
+.sw button{aspect-ratio:1;border-radius:50%;border:2px solid #0000;cursor:pointer}
+.sw button.sel{border-color:#fff}
+.fx{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.fx button{padding:10px 14px;border-radius:20px;border:1px solid #333;background:#1c1c1c;color:#ddd;font-size:14px;cursor:pointer}
+.fx button.sel{background:#f5b041;color:#111;border-color:#f5b041}
+#spd{display:none}
+.full{display:block;margin:34px auto 0;background:none;border:1px solid #333;color:#999;border-radius:20px;padding:10px 18px;font-size:13px;cursor:pointer}
+.off .ctl{opacity:.45}
+</style></head><body><div class="w" id="app">
+<div class="top"><h1><span id="nm">Lampka</span><span class="dot" id="dot"></span></h1>
+<button class="pwr" id="pwr" title="Włącz / wyłącz">⏻</button></div>
+<div class="ctl">
+<div id="pk"></div>
+<div class="lbl"><span>Jasność</span><span id="bv"></span></div>
+<input type="range" id="bri" min="1" max="255" value="128">
+<div class="lbl"><span>Szybkie kolory</span></div>
+<div class="sw" id="sw"></div>
+<div class="lbl"><span>Efekty</span></div>
+<div class="fx" id="fx"></div>
+<div id="spd"><div class="lbl"><span>Szybkość efektu</span><span id="sxv">domyślna</span></div><div class="sxw" id="sxw"><input type="range" id="sx" min="0" max="1000" value="500"></div></div>
+</div>
+<button class="full" id="full">Pełny interfejs WLED</button>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var S={on:false,bri:128,col:[255,160,60],fx:0},ws=null,wsOk=false,pend=null,tmr=null,lastUser=0,pick=null;
+var COLS=[[255,147,41],[255,197,143],[255,255,255],[255,0,0],[255,80,0],[255,200,0],[0,255,0],[0,255,180],[0,120,255],[120,0,255],[255,0,160],[255,40,80]];
+var FX=[["Stały","Solid",0,1],["Oddychanie","Breathe",2,1],["Świeca","Candle",88,1],["Płynne kolory","Colorloop",8,0],["Tęcza","Rainbow",9,0],["Ogień","Fire 2012",66,0],["Iskierki","Colortwinkles",74,0],["Zorza","Aurora",38,0]];
+var FXDEF={},FXCOL={},sxDef=128,SNAP=40,inSnap=true;
+function hex(c){return'#'+c.map(function(v){return('0'+v.toString(16)).slice(-2)}).join('')}
+// ---- wysyłanie: łączymy zmiany i wysyłamy co 40 ms (na bieżąco w trakcie przesuwania)
+function send(o,now){lastUser=Date.now();var seg=o.seg&&pend&&pend.seg?Object.assign({},pend.seg,o.seg):o.seg;
+ pend=Object.assign(pend||{},o);if(seg)pend.seg=seg;
+ if(now){flush();return}if(!tmr)tmr=setTimeout(flush,40)}
+function flush(){clearTimeout(tmr);tmr=null;if(!pend)return;var b=JSON.stringify(pend);pend=null;
+ if(wsOk&&ws.readyState===1&&ws.bufferedAmount<512)ws.send(b);
+ else fetch('/json/state',{method:'POST',headers:{'Content-Type':'application/json'},body:b}).catch(function(){})}
+// ---- odbiór stanu (z WebSocket albo HTTP)
+function apply(st){if(!st)return;if(Date.now()-lastUser<700)return; // nie przeszkadzaj w trakcie przesuwania
+ S.on=st.on;S.bri=st.bri;var sg=st.seg&&(st.seg.find?st.seg.find(function(x){return x.sel})||st.seg[0]:null);
+ if(sg){S.col=(sg.col&&sg.col[0]||S.col).slice(0,3);S.fx=sg.fx;S.sx=sg.sx}render(true)}
+function render(fromDev){var c=hex(S.col);document.documentElement.style.setProperty('--c',c);
+ $('pwr').classList.toggle('on',S.on);$('app').classList.toggle('off',!S.on);
+ $('bri').value=S.bri;$('bv').textContent=Math.round(S.bri/2.55)+'%';
+ if(fromDev&&pick)pick.color.rgb={r:S.col[0],g:S.col[1],b:S.col[2]};
+ document.querySelectorAll('.fx button').forEach(function(b){b.classList.toggle('sel',+b.dataset.id===S.fx)});
+ document.querySelectorAll('.sw button').forEach(function(b){b.classList.toggle('sel',b.dataset.c===c)});
+ $('spd').style.display=S.fx?'block':'none';
+ if(S.fx!==S.lastFx){S.lastFx=S.fx;sxDef=FXDEF[S.fx]==null?128:FXDEF[S.fx]}
+ if(fromDev&&S.sx!=null)$('sx').value=toPos(S.sx);sxLabel()}
+function setCol(rgb,now){S.col=rgb;S.on=true;var o={on:true,seg:{col:[rgb]}};
+ if(S.fx&&!colorFx())o.seg.fx=S.fx=0; // efekty bez koloru -> przełącz na kolor stały
+ send(o,now);render()}
+function colorFx(){return !!FXCOL[S.fx]} // te efekty używają wybranego koloru
+// suwak szybkości: środek (kropka) = domyślna szybkość efektu, lewa połowa wolniej, prawa szybciej
+function toVal(p){return Math.round(p<=500?sxDef*p/500:sxDef+(255-sxDef)*(p-500)/500)}
+function toPos(v){return v<=sxDef?(sxDef?500*v/sxDef:500):500+500*(v-sxDef)/((255-sxDef)||1)}
+function sxLabel(){var p=+$('sx').value,d=Math.abs(p-500)<2;$('sxw').classList.toggle('snap',d);$('sxv').textContent=d?'domyślna':(p<500?'wolniej':'szybciej')}
+// ---- połączenie
+function connect(){try{ws=new WebSocket('ws://'+location.host+'/ws')}catch(e){poll();return}
+ ws.onopen=function(){wsOk=true;$('dot').className='dot on'};
+ ws.onclose=function(){wsOk=false;$('dot').className='dot';setTimeout(connect,2000)};
+ ws.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.state)apply(j.state);if(j.info&&j.info.name)$('nm').textContent=j.info.name}catch(x){}}}
+function poll(){fetch('/json').then(function(r){return r.json()}).then(function(j){apply(j.state);$('nm').textContent=j.info.name;$('dot').className='dot on'}).catch(function(){})}
+// ---- interfejs
+COLS.forEach(function(c){var b=document.createElement('button');b.style.background=hex(c);b.dataset.c=hex(c);b.onclick=function(){setCol(c,true)};$('sw').append(b)});
+fetch('/json/eff').then(function(r){return r.json()}).catch(function(){return null}).then(function(names){
+ FX.forEach(function(f){var id=names?names.indexOf(f[1]):f[2];if(id<0)id=f[2];var b=document.createElement('button');b.textContent=f[0];b.dataset.id=id;
+  if(f[3])FXCOL[id]=1;
+  b.onclick=function(){if(S.fx===id&&id)return;S.fx=id;S.on=true;var sg={fx:id,fxdef:true};if(f[3])sg.pal=0;
+   send({on:true,seg:sg},true);sxDef=FXDEF[id]==null?128:FXDEF[id];S.lastFx=id;$('sx').value=500;S.sx=sxDef;render()};$('fx').append(b)});render()});
+fetch('/json/fxdata').then(function(r){return r.json()}).then(function(d){d.forEach(function(m,i){var x=/sx=(\d+)/.exec(m||'');if(x)FXDEF[i]=+x[1]});S.lastFx=-1;render()}).catch(function(){});
+$('pwr').onclick=function(){S.on=!S.on;send({on:S.on},true);render()};
+$('bri').oninput=function(){S.bri=+this.value;S.on=true;send({on:true,bri:S.bri});render()};
+$('bri').onchange=function(){flush()};
+$('sx').oninput=function(){var p=+this.value,near=Math.abs(p-500)<=SNAP;
+ if(near){if(!inSnap&&navigator.vibrate)navigator.vibrate(12);this.value=p=500}inSnap=near; // przyciąganie do domyślnej + wibracja
+ S.sx=toVal(p);send({seg:{sx:S.sx}});sxLabel()};
+$('full').onclick=function(){try{localStorage.setItem('lampkaUI','full')}catch(e){}location.href='/?full'};
+var sc=document.createElement('script');sc.src='iro.js';sc.onload=function(){
+ var w=Math.min(300,window.innerWidth-60);
+ pick=new iro.ColorPicker('#pk',{width:w,wheelLightness:false,wheelAngle:270,wheelDirection:'clockwise',layout:[{component:iro.ui.Wheel}],color:hex(S.col)});
+ pick.on('input:change',function(c){setCol([c.rgb.r,c.rgb.g,c.rgb.b])}); // w trakcie przesuwania, nie dopiero po puszczeniu
+ pick.on('input:end',function(){flush()});
+ render(true)};document.head.append(sc);
+poll();connect();
+</script></body></html>

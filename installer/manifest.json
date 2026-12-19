@@ -1,6 +1,6 @@
 {
   "name": "Lampka (WLED)",
-  "version": "16.0.1-lampka.20261215",
+  "version": "16.0.1-lampka.20261219",
   "new_install_prompt_erase": true,
   "builds": [
     {

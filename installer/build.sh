@@ -24,6 +24,9 @@ BOOT_APP0=$(find ~/.platformio/packages -path "*framework-arduinoespressif32*/to
   0xe000  "$BOOT_APP0" \
   0x10000 "$B/firmware.bin"
 
+# podgląd prostego widoku na stronie instalatora, z tego samego kodu co w lampce
+python3 tools/lampka_preview.py
+
 VER="$(grep -oE '"version": *"[^"]+"' package.json | head -1 | cut -d'"' -f4)-lampka.$(date +%Y%m%d)"
 sed -i '' -E "s/\"version\": \"[^\"]*\"/\"version\": \"$VER\"/" installer/manifest.json
 echo "Gotowe: $OUT ($(du -h "$OUT" | cut -f1)), wersja $VER"

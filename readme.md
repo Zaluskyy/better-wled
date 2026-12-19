@@ -4,6 +4,8 @@ A fork of [WLED](https://github.com/wled/WLED) **v16.0.1** for the **ESP32‑C3 
 Once connected to Wi‑Fi, the lamp works exactly like regular WLED: the WLED app, Home Assistant, effects and updates are unchanged.
 **We changed only the part of WLED that is hardest for non‑technical users: the first Wi‑Fi setup and switching networks.**
 
+**⚡ [Install from your browser](https://better-wled-installer.vercel.app/)** (Chrome or Edge on a computer, ESP32‑C3)
+
 > Original WLED readme: [WLED-README.md](WLED-README.md)
 
 ---
